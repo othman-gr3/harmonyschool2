@@ -1,9 +1,5 @@
 <div align="center">
 
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=700&size=30&pause=1000&color=092E20&center=true&vCenter=true&width=600&lines=🏫+HarmonySchool2;School+Incident+Management;Built+with+Django+%26+DRF" alt="Typing SVG" />
-
-<br/>
-
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/Django-6.0-092E20?style=for-the-badge&logo=django&logoColor=white" />
@@ -21,9 +17,7 @@
 
 <br/>
 
-<blockquote>
-🔒 <strong>This is a private project.</strong> This repository is shared for <em>showcase & concept preview</em> purposes only.
-</blockquote>
+
 
 <br/>
 

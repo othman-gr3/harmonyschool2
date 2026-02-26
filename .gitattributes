@@ -1,0 +1,18 @@
+# ─────────────────────────────────────────────────────────────────
+# GitHub Linguist configuration
+# Prevents HTML templates from dominating the language statistics.
+# Python is the primary language of this project.
+# ─────────────────────────────────────────────────────────────────
+
+# Ignore all HTML files from language detection
+*.html linguist-detectable=false
+
+# Ignore the templates directory explicitly
+templates/** linguist-detectable=false
+dashboard/templates/** linguist-detectable=false
+
+# Ignore frontend static/public HTML
+frontend/public/*.html linguist-detectable=false
+
+# Ensure Python files are always detected
+*.py linguist-detectable=true

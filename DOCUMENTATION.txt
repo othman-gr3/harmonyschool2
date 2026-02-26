@@ -1,0 +1,795 @@
+================================================================================
+  HARMONYSCHOOL2 — PROJECT DOCUMENTATION
+================================================================================
+  Application : School Incident Management System
+  Framework   : Django 6.0 (Python 3.13)
+  Database    : MySQL via XAMPP
+  Language    : French (interface) / English (code)
+  Last updated: February 2026
+================================================================================
+
+
+────────────────────────────────────────────────────────────────────────────────
+TABLE OF CONTENTS
+────────────────────────────────────────────────────────────────────────────────
+  1.  Project Overview
+  2.  Technology Stack
+  3.  Project Structure
+  4.  Installation & Setup
+  5.  Environment Configuration (.env)
+  6.  Database Models
+  7.  Permission & Role System
+  8.  URL Routes
+  9.  Views (Dashboard)
+  10. REST API
+  11. Forms
+  12. Custom Decorators
+  13. Management Commands
+  14. Templates
+  15. Static & Media Files
+  16. Authentication Flow
+  17. Test Accounts
+  18. Running the Project
+  19. Common Management Commands
+
+
+────────────────────────────────────────────────────────────────────────────────
+1. PROJECT OVERVIEW
+────────────────────────────────────────────────────────────────────────────────
+
+HarmonySchool2 is a web-based school incident management system. It allows
+school staff, teachers and students to report, track and manage incidents
+(maintenance issues, security events, IT problems, etc.) within a school.
+
+Key features:
+  - Role-based access control (Admin, Enseignant, Personnel, Etudiant)
+  - Full incident lifecycle management (create, assign, update, close)
+  - File attachments on incidents
+  - Dashboard with charts by category and priority
+  - REST API with JWT authentication
+  - User, role, category and location management
+  - Per-role dashboards with different views and permissions
+
+
+────────────────────────────────────────────────────────────────────────────────
+2. TECHNOLOGY STACK
+────────────────────────────────────────────────────────────────────────────────
+
+  Backend
+  -------
+  Python              3.13
+  Django              6.0
+  djangorestframework 3.16  — REST API
+  simplejwt           5.5   — JWT authentication for the API
+  django-cors-headers 4.9   — CORS support for API clients
+  django-environ      0.12  — .env file loading
+  django-filter       25.2  — QuerySet filtering for the API
+  mysqlclient         2.2   — MySQL database adapter
+  Pillow              12.0  — Image/file handling
+  whitenoise          6.11  — Static file serving
+
+  Database
+  --------
+  MySQL 8.x via XAMPP (localhost:3306)
+  Database name: harmony_school2
+
+  Cache
+  -----
+  Django LocMemCache (in-process, no external service required)
+
+  Frontend (Django templates)
+  ---------------------------
+  HTML5 + Bootstrap (CSS classes in templates)
+  Chart.js (dashboard charts via dashboard-charts.js)
+  Jinja2-style Django template language
+
+
+────────────────────────────────────────────────────────────────────────────────
+3. PROJECT STRUCTURE
+────────────────────────────────────────────────────────────────────────────────
+
+  harmonySchool2/                   ← Project root
+  │
+  ├── .env                          ← Local environment variables (git-ignored)
+  ├── .env.example                  ← Template for .env (committed to git)
+  ├── .gitignore
+  ├── manage.py
+  ├── requirements.txt
+  │
+  ├── harmonySchool2/               ← Django project package
+  │   ├── settings.py               ← All configuration (reads from .env)
+  │   ├── urls.py                   ← Root URL dispatcher
+  │   ├── wsgi.py
+  │   └── asgi.py
+  │
+  ├── dashboard/                    ← Main application
+  │   ├── models.py                 ← All database models
+  │   ├── views.py                  ← All HTML views (725 lines)
+  │   ├── urls.py                   ← Dashboard URL patterns
+  │   ├── forms.py                  ← Django forms
+  │   ├── decorators.py             ← @permission_required, @role_required
+  │   ├── admin.py                  ← Django admin registrations
+  │   ├── apps.py
+  │   ├── migrations/               ← Database migration files
+  │   │   ├── 0001_initial.py
+  │   │   ├── 0002_alter_role_permissions.py
+  │   │   ├── 0003_classe_enseignant_etudiant.py
+  │   │   └── 0004_permission_and_fk_fixes.py
+  │   ├── management/
+  │   │   └── commands/
+  │   │       └── seed_data.py      ← python manage.py seed_data
+  │   ├── static/
+  │   │   └── dashboard/
+  │   │       ├── css/
+  │   │       ├── images/
+  │   │       └── js/
+  │   │           └── dashboard-charts.js
+  │   └── templates/
+  │       └── dashboard/
+  │           ├── base.html
+  │           ├── index.html        ← Admin dashboard
+  │           ├── login.html
+  │           ├── staff_dashboard.html
+  │           ├── student_profile.html
+  │           ├── profile/
+  │           ├── incidents/
+  │           ├── categories/
+  │           ├── lieux/
+  │           ├── roles/
+  │           ├── utilisateurs/
+  │           ├── pieces_jointes/
+  │           └── templatetags/
+  │               ├── dashboard_filters.py
+  │               └── dashboard_tags.py
+  │
+  ├── api/                          ← REST API application
+  │   ├── views.py                  ← DRF ViewSets
+  │   ├── serializers.py            ← DRF Serializers
+  │   └── urls.py                   ← API URL patterns (router)
+  │
+  ├── media/                        ← User-uploaded files (git-ignored)
+  │   └── pieces_jointes/           ← Incident attachments
+  │
+  └── venv/                         ← Python virtual environment (git-ignored)
+
+
+────────────────────────────────────────────────────────────────────────────────
+4. INSTALLATION & SETUP
+────────────────────────────────────────────────────────────────────────────────
+
+Prerequisites
+  - Python 3.11 or higher
+  - XAMPP (for MySQL) — start Apache + MySQL in XAMPP Control Panel
+  - pip
+
+Step 1 — Clone / download the project
+  Place the project folder anywhere on your machine.
+
+Step 2 — Create a virtual environment
+  cd harmonySchool2
+  python -m venv venv
+
+Step 3 — Activate the virtual environment
+  Windows PowerShell:
+    .\venv\Scripts\Activate.ps1
+  Windows CMD:
+    venv\Scripts\activate.bat
+  macOS / Linux:
+    source venv/bin/activate
+
+Step 4 — Install dependencies
+  pip install -r requirements.txt
+
+Step 5 — Create the database
+  Open phpMyAdmin (http://localhost/phpmyadmin)
+  Create a new database named:  harmony_school2
+  Character set: utf8mb4   Collation: utf8mb4_unicode_ci
+
+Step 6 — Configure environment
+  Copy .env.example to .env
+  Edit .env if your MySQL password differs from the default (see section 5).
+
+Step 7 — Run database migrations
+  python manage.py migrate
+
+Step 8 — Seed initial data
+  python manage.py seed_data
+
+Step 9 — Start the development server
+  python manage.py runserver
+
+  The application is now accessible at:  http://127.0.0.1:8000
+
+
+────────────────────────────────────────────────────────────────────────────────
+5. ENVIRONMENT CONFIGURATION (.env)
+────────────────────────────────────────────────────────────────────────────────
+
+The .env file lives in the project root. It is git-ignored (never committed).
+Use .env.example as the template.
+
+Variable                Default                 Description
+─────────────────────── ─────────────────────── ─────────────────────────────
+SECRET_KEY              (insecure placeholder)  Django secret key.
+                                                Generate a strong one for prod.
+DEBUG                   True                    Set to False in production.
+ALLOWED_HOSTS           localhost,127.0.0.1     Comma-separated host list.
+DB_NAME                 harmony_school2         MySQL database name.
+DB_USER                 root                    MySQL username.
+DB_PASSWORD             (empty)                 MySQL password.
+                                                XAMPP default has no password.
+DB_HOST                 localhost               MySQL host.
+DB_PORT                 3306                    MySQL port.
+CORS_ALLOW_ALL_ORIGINS  True                    Allow all CORS origins.
+                                                Set False in production.
+CORS_ALLOW_CREDENTIALS  True                    Allow cookies with CORS.
+
+All variables are read in harmonySchool2/settings.py using django-environ.
+
+
+────────────────────────────────────────────────────────────────────────────────
+6. DATABASE MODELS
+────────────────────────────────────────────────────────────────────────────────
+
+All models are defined in dashboard/models.py.
+
+─── Permission ──────────────────────────────────────────────────────────────
+  Represents a single permission that can be assigned to a Role.
+
+  Field       Type        Description
+  ─────────── ─────────── ──────────────────────────────────────────────────
+  id          BigAutoField  Primary key (auto)
+  codename    CharField   Unique slug, e.g. "view_incident"
+  label       CharField   Human-readable label, e.g. "Voir tous les incidents"
+
+  Meta: ordered by codename
+
+─── Role ────────────────────────────────────────────────────────────────────
+  A user role (Admin, Enseignant, Personnel, Etudiant).
+
+  Field       Type              Description
+  ─────────── ───────────────── ───────────────────────────────────────────
+  id          BigAutoField      Primary key (auto)
+  nom         CharField(30)     Unique role name
+  permissions ManyToManyField   Linked Permission objects (blank=True)
+
+  Methods:
+    permissions_list  — property returning list of permission codenames
+    has_permission(p) — returns True if role has the codename p.
+                        The "Admin" role always returns True.
+
+─── Utilisateur  (custom AUTH_USER_MODEL) ───────────────────────────────────
+  Replaces Django's default User model. Uses email as the login field.
+
+  Field       Type              Description
+  ─────────── ───────────────── ───────────────────────────────────────────
+  id          BigAutoField      Primary key (auto)
+  nom         CharField(50)     Last name
+  prenom      CharField(50)     First name
+  email       EmailField        Unique — used as username
+  telephone   CharField(20)     Optional phone number
+  actif       BooleanField      Whether account is active (maps to is_active)
+  role        ForeignKey(Role)  on_delete=PROTECT — deleting a role is blocked
+                                while users are assigned to it
+  is_staff    BooleanField      Django admin access
+  is_superuser BooleanField     Superuser flag
+
+  USERNAME_FIELD = 'email'
+  REQUIRED_FIELDS = ['nom', 'prenom']
+
+─── Categorie ───────────────────────────────────────────────────────────────
+  Incident category (e.g. Informatique, Infrastructure).
+
+  Field       Type            Description
+  ─────────── ─────────────── ────────────────────────────────────────────
+  id          BigAutoField    Primary key
+  nom         CharField(50)   Unique category name
+  description TextField       Optional description
+
+─── Lieu ────────────────────────────────────────────────────────────────────
+  Physical location of an incident.
+
+  Field       Type            Description
+  ─────────── ─────────────── ────────────────────────────────────────────
+  id          BigAutoField    Primary key
+  nom         CharField(50)   Location name
+  batiment    CharField(50)   Building (optional)
+  etage       CharField(20)   Floor (optional)
+  salle       CharField(20)   Room number (optional)
+
+─── Incident ────────────────────────────────────────────────────────────────
+  Core model. Represents a reported school incident.
+
+  Field         Type              on_delete   Description
+  ───────────── ───────────────── ─────────── ────────────────────────────
+  id            BigAutoField                  Primary key
+  titre         CharField(100)                Short title
+  description   TextField                     Full description
+  date_creation DateTimeField                 Auto set on creation
+  date_modif    DateTimeField                 Auto updated on save
+  statut        CharField(10)                 Choices: nouveau, en_cours,
+                                              resolu, ferme
+  priorite      CharField(10)                 Choices: faible, moyenne,
+                                              elevee, critique
+  categorie     FK(Categorie)     PROTECT     Cannot delete a category that
+                                              has incidents
+  createur      FK(Utilisateur)   CASCADE     Reporter of the incident
+  assigne       FK(Utilisateur)   SET_NULL    Assigned staff (optional)
+  lieu          FK(Lieu)          SET_NULL    Location (optional)
+
+─── PieceJointe ─────────────────────────────────────────────────────────────
+  File attachment linked to an Incident.
+
+  Field       Type            Description
+  ─────────── ─────────────── ────────────────────────────────────────────
+  id          BigAutoField    Primary key
+  nom_fichier CharField(255)  Original filename
+  type        CharField(50)   MIME type (optional)
+  taille      IntegerField    File size in bytes (optional)
+  chemin      FileField       Stored under media/pieces_jointes/
+  incident    FK(Incident)    CASCADE — file deleted with the incident
+
+─── Classe ──────────────────────────────────────────────────────────────────
+  School class.
+
+  Field         Type          Description
+  ───────────── ───────────── ──────────────────────────────────────────
+  id            BigAutoField  Primary key
+  nom           CharField(50) Class name (e.g. "3ème B")
+  niveau        CharField(20) Level (e.g. "Troisième")
+  annee_scolaire CharField(9) Format: 2024-2025
+
+─── Etudiant  (extends Utilisateur via MTI) ─────────────────────────────────
+  Student user. Inherits all Utilisateur fields.
+
+  Field         Type          Description
+  ───────────── ───────────── ──────────────────────────────────────────
+  classe        FK(Classe)    SET_NULL — which class they belong to
+  date_naissance DateField    Birthday (optional)
+  adresse       TextField     Home address (optional)
+
+─── Enseignant  (extends Utilisateur via MTI) ───────────────────────────────
+  Teacher user. Inherits all Utilisateur fields.
+
+  Field       Type              Description
+  ─────────── ───────────────── ──────────────────────────────────────────
+  specialite  CharField(100)    Subject / speciality (optional)
+  classes     M2M(Classe)       Classes this teacher teaches (optional)
+
+  Note: Etudiant and Enseignant use Django multi-table inheritance (MTI).
+  They share the same Utilisateur table (one row per user) plus an extra
+  table for their specific fields.
+
+
+────────────────────────────────────────────────────────────────────────────────
+7. PERMISSION & ROLE SYSTEM
+────────────────────────────────────────────────────────────────────────────────
+
+Permissions are stored in the Permission model and linked to roles via a
+ManyToManyField (Role.permissions). This replaces the old comma-separated
+TextField approach.
+
+Available permission codenames
+  ─────────────────────────── ────────────────────────────────────────────
+  view_incident               See all incidents
+  view_own_incident           See only own incidents
+  create_incident             Create a new incident
+  update_incident             Edit any incident
+  view_categorie              View categories
+  manage_categorie            Create / edit / delete categories
+  view_lieu                   View locations
+  manage_lieu                 Create / edit / delete locations
+  view_utilisateur            View user list
+  manage_utilisateur          Create / edit / delete users
+  view_role                   View roles
+  manage_role                 Create / edit / delete roles
+
+Default role permissions
+  Role        Permissions assigned
+  ─────────── ────────────────────────────────────────────────────────────
+  Admin       ALL permissions  (also bypasses all checks in code)
+  Enseignant  create_incident, view_incident, update_incident,
+              view_categorie, view_lieu
+  Personnel   create_incident, view_incident,
+              view_categorie, view_lieu
+  Etudiant    create_incident, view_own_incident
+
+How permission checks work (dashboard/decorators.py)
+  1. If user is not authenticated  → redirect to login
+  2. If role.nom.lower() == 'admin' → pass through immediately
+  3. Otherwise → role.permissions.filter(codename=permission).exists()
+     If False   → redirect to dashboard with error message
+
+
+────────────────────────────────────────────────────────────────────────────────
+8. URL ROUTES
+────────────────────────────────────────────────────────────────────────────────
+
+Root URL configuration (harmonySchool2/urls.py)
+  /                      Redirect to /dashboard/
+  /admin/                Django admin panel
+  /api/                  REST API (see section 10)
+  /api-auth/             DRF browsable API login
+  /dashboard/            Dashboard application
+
+Dashboard URLs (dashboard/urls.py) — all prefixed with /dashboard/
+  URL                                    Name                    Permission needed
+  ────────────────────────────────────── ──────────────────────── ─────────────────
+  (empty)                                dashboard_home           login
+  login/                                 login                    —
+  logout/                                custom_logout            login
+  profile/                               profile                  login
+  profile/edit/                          edit_profile             login
+  api/chart-data/                        get_chart_data           login
+
+  utilisateurs/                          liste_utilisateurs        view_utilisateur
+  utilisateurs/creer/                    creer_utilisateur         manage_utilisateur
+  utilisateurs/modifier/<pk>/            modifier_utilisateur      manage_utilisateur
+  utilisateurs/supprimer/<pk>/           supprimer_utilisateur     manage_utilisateur
+
+  roles/                                 liste_roles               view_role
+  roles/creer/                           creer_role                manage_role
+  roles/modifier/<pk>/                   modifier_role             manage_role
+  roles/supprimer/<pk>/                  supprimer_role            manage_role
+
+  categories/                            liste_categories          view_categorie
+  categories/creer/                      creer_categorie           manage_categorie
+  categories/modifier/<pk>/             modifier_categorie         manage_categorie
+  categories/supprimer/<pk>/            supprimer_categorie        manage_categorie
+
+  lieux/                                 liste_lieux               view_lieu
+  lieux/creer/                           creer_lieu                manage_lieu
+  lieux/modifier/<pk>/                   modifier_lieu             manage_lieu
+  lieux/supprimer/<pk>/                  supprimer_lieu            manage_lieu
+
+  incidents/                             liste_incidents           login
+  incidents/creer/                       creer_incident            login
+  incidents/<pk>/                        detail_incident           login
+  incidents/modifier/<pk>/               modifier_incident         login
+  incidents/supprimer/<pk>/              supprimer_incident        update_incident
+
+  pieces-jointes/supprimer/<pk>/         supprimer_piece_jointe    login
+
+
+────────────────────────────────────────────────────────────────────────────────
+9. VIEWS (DASHBOARD)
+────────────────────────────────────────────────────────────────────────────────
+
+File: dashboard/views.py
+
+Authentication views
+  custom_login       Handles email/password login form. On success redirects
+                     to dashboard_home.
+  custom_logout      Logs out and redirects to login page.
+
+Dashboard routing
+  dashboard_home     Checks the current user's role and dispatches:
+                       Admin     → admin_dashboard    (index.html)
+                       Enseignant/
+                       Personnel → _staff_dashboard   (staff_dashboard.html)
+                       Other     → etudiant_dashboard (student_profile.html)
+
+  admin_dashboard    Full stats: total incidents, by-status counts, charts
+                     by category and priority, recent incidents list.
+
+  _staff_dashboard   Same stats as admin but also shows "my incidents".
+                     Used by both Enseignant and Personnel roles.
+                     Accepts role_name parameter to set context correctly.
+
+  etudiant_dashboard Shows only the current user's own incidents and counts.
+
+Chart data (AJAX)
+  get_chart_data     Returns JSON with labels and counts for category and
+                     priority charts. Admins/teachers/staff see all data;
+                     students see only their own data.
+
+User management (CRUD)
+  liste_utilisateurs, creer_utilisateur, modifier_utilisateur,
+  supprimer_utilisateur
+
+Role management (CRUD)
+  liste_roles, creer_role, modifier_role, supprimer_role
+  Note: supprimer_role checks role.utilisateur_set.count() before deleting.
+
+Category management (CRUD)
+  liste_categories, creer_categorie, modifier_categorie, supprimer_categorie
+  Note: supprimer_categorie catches ProtectedError if incidents reference it.
+
+Location management (CRUD)
+  liste_lieux, creer_lieu, modifier_lieu, supprimer_lieu
+  Note: on_delete=SET_NULL means incidents keep existing when a location
+  is deleted — the lieu field is simply set to null automatically.
+
+Incident management
+  liste_incidents    Admins/staff see all; students see only their own.
+  creer_incident     Any logged-in user can create. File uploads handled.
+  detail_incident    Access controlled: admin, view_incident, or own incident.
+  modifier_incident  Access controlled: admin, update_incident, or own.
+  supprimer_incident Requires update_incident permission; non-admin can only
+                     delete their own incidents.
+  supprimer_piece_jointe  Removes one attachment from an incident.
+
+Profile
+  profile            Shows the current user's info and their incident stats.
+  edit_profile       Edit name, email, phone. Optional password change.
+
+
+────────────────────────────────────────────────────────────────────────────────
+10. REST API
+────────────────────────────────────────────────────────────────────────────────
+
+Base URL: /api/
+
+Authentication
+  The API uses JWT (JSON Web Tokens) via djangorestframework-simplejwt.
+  Token lifetime: Access = 60 minutes, Refresh = 1 day.
+
+  Obtain a token:
+    POST /api/users/login/
+    Body: { "email": "...", "password": "..." }
+    Returns: { "access": "...", "refresh": "...", "user": {...} }
+
+  Refresh a token:
+    POST /api/token/refresh/
+    Body: { "refresh": "..." }
+    Returns: { "access": "..." }
+
+  Use the access token in subsequent requests:
+    Header: Authorization: Bearer <access_token>
+
+Endpoints (DRF DefaultRouter)
+  All standard CRUD endpoints are auto-generated by the router.
+
+  Prefix        ViewSet           Actions
+  ───────────── ───────────────── ────────────────────────────────────────────
+  /api/users/   UserViewSet       GET list, POST create, GET/PUT/PATCH/DELETE
+                                  detail, POST login (custom action)
+  /api/students/ StudentViewSet   GET list, POST create, GET/PUT/PATCH/DELETE
+  /api/teachers/ TeacherViewSet   GET list, POST create, GET/PUT/PATCH/DELETE
+  /api/classes/  ClassViewSet     GET list, POST create, GET/PUT/PATCH/DELETE
+
+Serializers (api/serializers.py)
+  PermissionSerializer  id, codename, label
+  RoleSerializer        id, nom, permissions (list of codename strings)
+  UserSerializer        id, nom, prenom, email, telephone, actif,
+                        role (nested), role_id (write-only)
+  ClassSerializer       id, nom, niveau, annee_scolaire
+  StudentSerializer     id, nom, prenom, email, telephone, actif, role,
+                        date_naissance, adresse, classe (nested),
+                        classe_id (write-only)
+  TeacherSerializer     id, nom, prenom, email, telephone, actif, role,
+                        specialite, classes (nested list)
+
+All endpoints require authentication (IsAuthenticated) except
+POST /api/users/login/ which is AllowAny.
+
+
+────────────────────────────────────────────────────────────────────────────────
+11. FORMS
+────────────────────────────────────────────────────────────────────────────────
+
+File: dashboard/forms.py
+
+  Form                    Model        Key notes
+  ─────────────────────── ──────────── ──────────────────────────────────────
+  LoginForm               —            Extends AuthenticationForm.
+                                       username field accepts email.
+  UtilisateurCreationForm Utilisateur  Includes mot_de_passe field.
+                                       Password hashed in the view via
+                                       user.set_password().
+  RoleForm                Role         Uses ModelMultipleChoiceField backed
+                                       by Permission queryset with
+                                       CheckboxSelectMultiple widget.
+                                       Django ModelForm handles M2M save().
+  CategorieForm           Categorie    nom, description
+  LieuForm                Lieu         nom, batiment, etage, salle
+  IncidentForm            Incident     titre, description, statut, priorite,
+                                       categorie, assigne, lieu
+  PieceJointeForm         PieceJointe  nom_fichier, chemin (file upload)
+  EditProfileForm         Utilisateur  nom, prenom, email, telephone +
+                                       optional new_password / confirm_password
+                                       with matching validation.
+
+
+────────────────────────────────────────────────────────────────────────────────
+12. CUSTOM DECORATORS
+────────────────────────────────────────────────────────────────────────────────
+
+File: dashboard/decorators.py
+
+@permission_required(permission_codename)
+  Usage:  @permission_required('manage_categorie')
+  Logic:
+    1. Not authenticated → redirect to login
+    2. No role on user   → error + redirect to dashboard
+    3. Role is Admin     → pass through (no permission check)
+    4. role.permissions.filter(codename=...).exists()
+       False             → error + redirect to dashboard
+       True              → pass through
+
+@role_required(allowed_roles_list)
+  Usage:  @role_required(['Admin', 'Enseignant'])
+  Logic:
+    1. Not authenticated → redirect to login
+    2. No role on user   → error + redirect to dashboard
+    3. user.role.nom.lower() not in allowed_roles (case-insensitive)
+                         → error + redirect to dashboard
+    4. Match found       → pass through
+
+
+────────────────────────────────────────────────────────────────────────────────
+13. MANAGEMENT COMMANDS
+────────────────────────────────────────────────────────────────────────────────
+
+seed_data
+  File:  dashboard/management/commands/seed_data.py
+  Run:   python manage.py seed_data
+  
+  Idempotent — safe to run multiple times. Creates or updates:
+    - All 12 Permission objects
+    - 4 default Roles with their permissions (Admin, Enseignant,
+      Personnel, Etudiant)
+    - 4 test Utilisateur accounts (skips if already exists)
+    - 5 default Categorie objects
+    - 5 default Lieu objects
+
+  Output example:
+    Permissions … OK
+    Roles … OK
+    Created user admin@harmonyschool2.com
+    Users … OK
+    Categories … OK
+    Locations … OK
+    ✔  Initial data setup complete.
+
+
+────────────────────────────────────────────────────────────────────────────────
+14. TEMPLATES
+────────────────────────────────────────────────────────────────────────────────
+
+All templates live under dashboard/templates/dashboard/.
+
+  Template                       Used by
+  ────────────────────────────── ───────────────────────────────────────────
+  base.html                      Extended by all pages. Contains nav,
+                                 sidebar, messages block.
+  login.html                     custom_login view
+  index.html                     admin_dashboard view
+  staff_dashboard.html           _staff_dashboard (Enseignant + Personnel)
+  student_profile.html           etudiant_dashboard view
+  profile/view.html              profile view
+  profile/edit.html              edit_profile view
+  incidents/liste.html           liste_incidents
+  incidents/creer.html           creer_incident
+  incidents/detail.html          detail_incident
+  incidents/modifier.html        modifier_incident
+  incidents/supprimer.html       supprimer_incident
+  categories/liste.html          liste_categories
+  categories/creer.html          creer_categorie
+  categories/modifier.html       modifier_categorie
+  categories/supprimer.html      supprimer_categorie
+  lieux/liste.html               liste_lieux
+  lieux/creer.html               creer_lieu
+  lieux/modifier.html            modifier_lieu
+  lieux/supprimer.html           supprimer_lieu
+  roles/liste.html               liste_roles
+  roles/creer.html               creer_role
+  roles/modifier.html            modifier_role
+  roles/supprimer.html           supprimer_role
+  utilisateurs/liste.html        liste_utilisateurs
+  utilisateurs/creer.html        creer_utilisateur
+  utilisateurs/modifier.html     modifier_utilisateur
+  utilisateurs/supprimer.html    supprimer_utilisateur
+  pieces_jointes/supprimer.html  supprimer_piece_jointe
+
+Template tags (dashboard/templates/dashboard/templatetags/)
+  dashboard_filters.py   Custom template filters
+  dashboard_tags.py      Custom template tags
+
+
+────────────────────────────────────────────────────────────────────────────────
+15. STATIC & MEDIA FILES
+────────────────────────────────────────────────────────────────────────────────
+
+Static files
+  Source directory:    dashboard/static/dashboard/
+  Collected to:        staticfiles/         (via collectstatic)
+  Served by:           WhiteNoise middleware (no separate web server needed)
+
+  Key static files:
+    dashboard/js/dashboard-charts.js   Chart.js integration for dashboards
+
+Media files (user uploads)
+  Storage directory:   media/pieces_jointes/
+  URL prefix:          /media/
+  In development:      served by Django (urlpatterns += static(...))
+  In production:       should be served by a web server (nginx, etc.)
+
+Collect static for production:
+  python manage.py collectstatic
+
+
+────────────────────────────────────────────────────────────────────────────────
+16. AUTHENTICATION FLOW
+────────────────────────────────────────────────────────────────────────────────
+
+Web (session-based)
+  1. User visits any page → @login_required redirects to /dashboard/login/
+  2. User submits email + password via LoginForm
+  3. authenticate(request, username=email, password=password) is called
+     (USERNAME_FIELD = 'email', so Django matches on the email column)
+  4. On success: login(request, user) creates a session cookie
+  5. dashboard_home dispatches to the correct dashboard by role
+  6. Logout: session is cleared, user redirected to login
+
+REST API (JWT-based)
+  1. Client POSTs email + password to /api/users/login/
+  2. Server authenticates and returns:
+       { "access": "<JWT>", "refresh": "<JWT>", "user": {...} }
+  3. Client includes header:  Authorization: Bearer <access_token>
+  4. Access token expires after 60 minutes
+  5. Client POSTs refresh token to /api/token/refresh/ to get a new
+     access token without re-entering credentials
+
+
+────────────────────────────────────────────────────────────────────────────────
+17. TEST ACCOUNTS
+────────────────────────────────────────────────────────────────────────────────
+
+Created by:  python manage.py seed_data
+
+  Email                           Password      Role        Notes
+  ─────────────────────────────── ───────────── ─────────── ─────────────────
+  admin@harmonyschool2.com        admin123      Admin       Full access,
+                                                            is_staff=True
+  enseignant@harmonyschool2.com   password123   Enseignant  Teacher access
+  personnel@harmonyschool2.com    password123   Personnel   Staff access
+  etudiant@harmonyschool2.com     password123   Etudiant    Student access
+
+  ⚠  Change these passwords before any production deployment.
+
+
+────────────────────────────────────────────────────────────────────────────────
+18. RUNNING THE PROJECT
+────────────────────────────────────────────────────────────────────────────────
+
+Daily workflow (after initial setup):
+
+  1. Start XAMPP → click Start for MySQL in the control panel
+
+  2. Activate virtual environment:
+       .\venv\Scripts\Activate.ps1         (PowerShell)
+       venv\Scripts\activate.bat           (CMD)
+
+  3. Start the server:
+       python manage.py runserver
+
+  4. Open browser:
+       http://127.0.0.1:8000
+
+  5. Stop the server:
+       Press Ctrl+C in the terminal
+
+
+────────────────────────────────────────────────────────────────────────────────
+19. COMMON MANAGEMENT COMMANDS
+────────────────────────────────────────────────────────────────────────────────
+
+  Command                                Purpose
+  ────────────────────────────────────── ──────────────────────────────────────
+  python manage.py runserver             Start development server (port 8000)
+  python manage.py runserver 8080        Start on a different port
+  python manage.py migrate               Apply pending database migrations
+  python manage.py makemigrations        Create new migration after model change
+  python manage.py seed_data             Seed default data (idempotent)
+  python manage.py createsuperuser       Create an admin user interactively
+  python manage.py collectstatic         Collect static files for production
+  python manage.py shell                 Open interactive Django shell
+  python manage.py dbshell               Open MySQL CLI connected to the DB
+  python manage.py check                 Run Django system checks
+  python manage.py showmigrations        List all migrations and their status
+
+
+================================================================================
+  END OF DOCUMENTATION
+================================================================================
